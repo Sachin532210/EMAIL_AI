@@ -2,7 +2,7 @@ import httpx
 import base64
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from ..database import get_db
 from ..models.email import EmailInbox
 from ..models.user import UserAccount
@@ -114,6 +114,7 @@ async def sync_emails(email: str, db: Session = Depends(get_db)):
             
             new_email = EmailInbox(
                 provider="gmail",
+                owner_email=email,
                 message_id=msg_id,
                 subject=subject,
                 sender=sender,
@@ -134,8 +135,11 @@ async def sync_emails(email: str, db: Session = Depends(get_db)):
         return {"status": "success", "synced_count": synced_count}
 
 @router.get("/", response_model=List[Email])
-def get_emails(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    emails = db.query(EmailInbox).order_by(EmailInbox.received_date.desc()).offset(skip).limit(limit).all()
+def get_emails(email: Optional[str] = None, skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    query = db.query(EmailInbox)
+    if email:
+        query = query.filter(EmailInbox.owner_email == email)
+    emails = query.order_by(EmailInbox.received_date.desc()).offset(skip).limit(limit).all()
     return emails
 
 @router.post("/reply")

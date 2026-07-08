@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { 
   Search, LogOut, PenSquare, RefreshCw, Send, Sparkles, 
-  Bot, Smile, Zap, Clock, X, Loader2, ThumbsUp, ThumbsDown, HelpCircle, FileText, Menu
+  Bot, Smile, Zap, Clock, X, Loader2, ThumbsUp, ThumbsDown, HelpCircle, FileText, Menu, ChevronDown, User
 } from 'lucide-react';
 import './index.css';
 
@@ -14,6 +14,37 @@ const Dashboard = () => {
   const displayName = userEmail !== 'Guest' 
     ? userEmail.split('@')[0].replace(/[0-9]/g, '').replace(/^\w/, c => c.toUpperCase())
     : 'Guest';
+
+  const [savedAccounts, setSavedAccounts] = useState([]);
+  const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
+  const accountSwitcherRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (accountSwitcherRef.current && !accountSwitcherRef.current.contains(event.target)) {
+        setShowAccountSwitcher(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (userEmail !== 'Guest') {
+      const accounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
+      if (!accounts.includes(userEmail)) {
+        const newAccounts = [...accounts, userEmail];
+        localStorage.setItem('savedAccounts', JSON.stringify(newAccounts));
+        setSavedAccounts(newAccounts);
+      } else {
+        setSavedAccounts(accounts);
+      }
+    } else {
+      setSavedAccounts(JSON.parse(localStorage.getItem('savedAccounts') || '[]'));
+    }
+  }, [userEmail]);
 
   const [metrics, setMetrics] = useState({
     primary: 0,
@@ -76,7 +107,10 @@ const Dashboard = () => {
 
   const fetchEmails = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/emails/', {
+      const url = userEmail !== 'Guest' 
+        ? `http://localhost:8000/api/emails/?email=${encodeURIComponent(userEmail)}`
+        : 'http://localhost:8000/api/emails/';
+      const response = await fetch(url, {
         cache: 'no-store'
       });
       const data = await response.json();
@@ -97,7 +131,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     fetchEmails();
-  }, []);
+  }, [userEmail]);
 
   // Automatic background sync every 60 seconds
   useEffect(() => {
@@ -357,10 +391,57 @@ const Dashboard = () => {
 
   return (
     <div className="dashboard-container" style={{ display: 'flex', flexDirection: 'column' }}>
-      <header className="dashboard-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-        <h1 className="dashboard-title" style={{ margin: 0 }}>
-          {userEmail !== 'Guest' ? `Welcome, ${displayName}` : 'Executive AI Email Copilot'}
-        </h1>
+      <header className="dashboard-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', position: 'relative' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <h1 className="dashboard-title" style={{ margin: 0 }}>
+            {userEmail !== 'Guest' ? `Welcome, ${displayName}` : 'Executive AI Email Copilot'}
+          </h1>
+          
+          {/* Account Switcher */}
+          <div style={{ position: 'relative' }} ref={accountSwitcherRef}>
+            <button 
+              onClick={() => setShowAccountSwitcher(!showAccountSwitcher)}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'white', border: '1px solid #cbd5e1', padding: '0.375rem 0.75rem', borderRadius: '20px', cursor: 'pointer', fontSize: '0.875rem', color: '#334155', fontWeight: 500 }}
+            >
+              <User size={16} />
+              {userEmail !== 'Guest' ? userEmail : 'Select Account'}
+              <ChevronDown size={16} style={{ color: '#94a3b8' }} />
+            </button>
+            
+            {showAccountSwitcher && (
+              <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: '0.5rem', background: 'white', border: '1px solid #cbd5e1', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', zIndex: 100, width: '250px', overflow: 'hidden' }}>
+                <div style={{ padding: '0.5rem 1rem', borderBottom: '1px solid #f1f5f9', fontSize: '0.75rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+                  Switch Account
+                </div>
+                {savedAccounts.length > 0 ? (
+                  savedAccounts.map(account => (
+                    <button 
+                      key={account}
+                      onClick={() => {
+                        setShowAccountSwitcher(false);
+                        window.location.href = `/dashboard?email=${encodeURIComponent(account)}`;
+                      }}
+                      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '0.75rem 1rem', background: account === userEmail ? '#f8fafc' : 'white', border: 'none', borderBottom: '1px solid #f1f5f9', cursor: 'pointer', fontSize: '0.875rem', color: account === userEmail ? 'var(--primary-color)' : '#334155', fontWeight: account === userEmail ? 600 : 400 }}
+                    >
+                      {account}
+                    </button>
+                  ))
+                ) : (
+                  <div style={{ padding: '0.75rem 1rem', fontSize: '0.875rem', color: '#94a3b8' }}>No saved accounts.</div>
+                )}
+                <button 
+                  onClick={() => {
+                    setShowAccountSwitcher(false);
+                    window.location.href = '/login';
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', textAlign: 'left', padding: '0.75rem 1rem', background: '#f8fafc', border: 'none', cursor: 'pointer', fontSize: '0.875rem', color: '#3b82f6', fontWeight: 500 }}
+                >
+                  <span style={{ fontSize: '1.1rem' }}>+</span> Add new account
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
         
         <div style={{ display: 'flex', alignItems: 'center', flex: 1, maxWidth: '350px', backgroundColor: '#f1f5f9', borderRadius: '9999px', padding: '0.25rem 0.5rem', border: '1px solid transparent', transition: 'border-color 0.2s', boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.05)' }} 
              onFocus={(e) => e.currentTarget.style.borderColor = 'var(--primary-color)'}
@@ -564,7 +645,7 @@ const Dashboard = () => {
                         <h2 className="email-view-subject" style={{ fontSize: '1.5rem', margin: 0 }}>{selectedEmail.subject}</h2>
                       </div>
                       <div style={{ display: 'flex', gap: '0.5rem' }}>
-                        <button onClick={() => setShowAIPanel(!showAIPanel)} className="btn-ai flex items-center justify-center" title="AI Summary & Smart Reply" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',  backgroundColor: showAIPanel ? 'var(--primary-color)' : '#d1d5db', color: showAIPanel ? 'white' : '#4b5563', padding: '0.5rem 1rem', borderRadius: '20px', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <button onClick={() => setShowAIPanel(!showAIPanel)} className="btn-ai flex items-center justify-center" title="AI Summary & Smart Reply" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: showAIPanel ? 'var(--primary-color)' : '#d1d5db', color: showAIPanel ? 'white' : '#4b5563', padding: '0.5rem 1rem', borderRadius: '20px', margin: 0, gap: '0.5rem' }}>
                           <Sparkles size={16} /> <span style={{marginLeft: '0.25rem'}}>AI</span>
                         </button>
                         <button onClick={() => setShowGuide(!showGuide)} className="btn-ai flex items-center justify-center" title="Guide Assistant" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',  backgroundColor: 'var(--accent-color)', padding: '0.5rem', borderRadius: '50%', margin: 0 }}>
@@ -572,7 +653,10 @@ const Dashboard = () => {
                         </button>
                       </div>
                     </div>
-                    <div className="email-view-sender" style={{ color: '#4b5563', marginBottom: '1rem' }}>From: {selectedEmail.sender}</div>
+                    <div style={{ display: 'flex', gap: '1rem', color: '#4b5563', marginBottom: '1rem', fontSize: '0.9rem' }}>
+                      <div className="email-view-sender">From: {selectedEmail.sender}</div>
+                      <div className="email-view-receiver">To: {userEmail !== 'Guest' ? userEmail : 'Unknown'}</div>
+                    </div>
                     
                     {/* AI Insights Bar */}
                     {aiContext && (

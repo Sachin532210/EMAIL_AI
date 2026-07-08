@@ -15,7 +15,7 @@ from .models import user, email
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
-    title="Executive AI Email Copilot API",
+    title="Executive AI Email API",
     description="API for AI-driven email categorization, priority scoring, and ERP integration",
     version="1.0.0"
 )
@@ -45,4 +45,4 @@ app.include_router(erp.router)
 
 @app.get("/")
 def read_root():
-    return {"message": "Welcome to the Executive AI Email Copilot API"}
+    return {"message": "Welcome to the Executive AI Email API"}

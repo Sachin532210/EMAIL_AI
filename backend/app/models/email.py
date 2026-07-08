@@ -29,6 +29,7 @@ class EmailInbox(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     provider = Column(Enum(ProviderEnum), index=True)
+    owner_email = Column(String(255), index=True)
     message_id = Column(String(255), unique=True, index=True)
     subject = Column(String(500))
     sender = Column(String(255), index=True)
